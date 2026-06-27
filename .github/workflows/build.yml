@@ -1,43 +1,49 @@
-name: Build MostashSingularity
+name: Build Theos dylib
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [ "main" ]
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Install Theos
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y git make clang perl unzip zip python3
+
+      - name: Setup Theos
         run: |
           git clone --recursive https://github.com/theos/theos.git $HOME/theos
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
 
-      - name: Install Dependencies
+      - name: Extract project (if zip exists)
         run: |
-          brew install ldid make
+          if ls *.zip 1> /dev/null 2>&1; then
+            unzip *.zip -d project
+            mv project/*/* . 2>/dev/null || true
+            mv project/* . 2>/dev/null || true
+          fi
 
-      - name: Build
+      - name: Build dylib
         run: |
           export THEOS=$HOME/theos
-          make clean
-          make package
+          make clean || true
+          make package FINALPACKAGE=1
 
-      - name: Upload dylib
+      - name: Find output files
+        run: |
+          mkdir -p output
+          find . -name "*.dylib" -o -name "*.deb" | xargs -I {} cp {} output/ || true
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MostashSingularity-dylib
-          path: .theos/obj/debug/*.dylib
-
-      - name: Upload Packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: Packages
-          path: packages/*.deb
+          name: build-output
+          path: output
