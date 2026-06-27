@@ -1,0 +1,43 @@
+name: Build MostashSingularity
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Theos
+        run: |
+          git clone --recursive https://github.com/theos/theos.git $HOME/theos
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+
+      - name: Install Dependencies
+        run: |
+          brew install ldid make
+
+      - name: Build
+        run: |
+          export THEOS=$HOME/theos
+          make clean
+          make package
+
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: MostashSingularity-dylib
+          path: .theos/obj/debug/*.dylib
+
+      - name: Upload Packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: Packages
+          path: packages/*.deb
